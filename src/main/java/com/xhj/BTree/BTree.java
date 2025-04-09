@@ -129,7 +129,6 @@ public class BTree<K extends Comparable, V> {
          * 非根结点中最大的键值数 maxKeySize = 2 * t - 1
          */
         private BTreeNode(int t) {
-            // entrys下标从1开始，children下标从0开始，方便取对应entry的左右子结点
             /**
              * entrys下标从1开始，children下标从0开始，方便取对应entry的左右子结点
              * e.g 某一entry下标为index >= 1,则左子结点下标为index - 1，右子结点下标为index
@@ -394,18 +393,6 @@ public class BTree<K extends Comparable, V> {
         }
 
         /**
-         * 将给定的子结点追加到该结点对应children[index]，TODO:不会自动调整entrys的位置，主要用于两个结点之间的entry转移，新增结点的添加entry
-         *
-         * @param child - 给定的子结点
-         * @param index - 添加的位置，索引从0开始，范围为[0, entrySize]
-         */
-        public void insertChild(BTreeNode<K, V> child, int index) {
-            // 设置父亲结点
-            child.setParent(this);
-            children[index] = child;
-        }
-
-        /**
          * 直接设置结点中给定索引位置的child，TODO:不考虑自动调整entrys与children的顺序问题
          *
          * @param child
@@ -617,7 +604,7 @@ public class BTree<K extends Comparable, V> {
      *
      * @param node  - 非满结点
      * @param entry - 给定的项
-     * @return true，如果B树中不存在给定的项，否则false
+     * @return 如果B树中存在给定键关联的项，则返回删除的项，否则null
      */
     private V insert(BTreeNode<K, V> node, Entry<K, V> entry) {
         assert node.size() <= maxKeySize;
@@ -627,10 +614,7 @@ public class BTree<K extends Comparable, V> {
             splitNodeIfNecessary(node);
             return oldEntry != null ? oldEntry.getValue() : null;
         } else {
-            /**
-             * 找到entry在给定结点应该插入的位置，那么entry应该插入
-             * 该位置对应的子树中
-             */
+            //找到entry在给定结点应该插入的位置，那么entry应该插入该位置对应的子树中
             SearchResult<V> result = node.searchKey(entry.getKey());
             // 如果存在，覆盖oldEntry
             if (result.isExist()) {
@@ -663,12 +647,12 @@ public class BTree<K extends Comparable, V> {
             SearchResult<V> searchResult = currentNode.searchKey(key);
             // 1.1 当前结点存在对应key的entry
             if (searchResult.isExist()) {
-                // 1.1.1 当前结点数量大于最小值，则直接删除
+                // 1.1.1 当前结点关键字数量大于最小关键字数量，则直接删除
                 if (currentNode.size() > minKeySize) {
                     // 如果当前结点的entry数量大于最小值，则直接删除
                     Entry<K, V> oldEntry = currentNode.removeEntry(searchResult.getIndex());
                     return oldEntry;
-                } else {// 1.1.2 TODO:当前结点数量"等于"最小值，因为B树的性质是非根结点的关键字数n满足(t - 1) <= n <= (2t - 1)，其中 t >= 2, 所以当前结点的数量只能是最小值
+                } else {// 1.1.2 TODO:当前结点关键字数量"等于"最小关键字数量，因为B树的性质是非根结点的关键字数n满足(t - 1) <= n <= (2t - 1)，其中 t >= 2, 所以当前结点的数量只能是最小值
                     BTreeNode parent = currentNode.getParent();
                     // 1.1.2.1 如果当前结点的父结点为空，则说明当前结点是根结点，既是根结点，又是叶子结点，则可以直接删除
                     if (parent == null) {
@@ -715,7 +699,7 @@ public class BTree<K extends Comparable, V> {
                              * 1.1.2.2.2 试图"单独"寻求当前结点右兄弟结点的帮助
                              * TODO: 如果右兄弟结点的entry数量大于最小值，则可以借一个entry
                              *       聚集右兄弟结点中的最小entry1，父亲结点中分割右兄弟结点与当前结点的entry2 = parent.entryAt(index)，当前结点中的最大entry3
-                             *       将父亲结点左旋，entry1上移到父亲结点中entry2的位置，entry2下移到当前结点中entry3的位置，entry3左移一项
+                             *       将父亲结点左旋，entry1上移到父亲结点中entry2的位置，entry2下移到当前结点中entry3的右边位置
                              *       上述操作没有破坏原有的树形结构，且满足B树的性质，随即只需要删除当前结点中对应的待删除entry(说明：这里的entry可能不等于上述的entry3)
                              */
                             // 将父结点的entry下移到当前结点中
