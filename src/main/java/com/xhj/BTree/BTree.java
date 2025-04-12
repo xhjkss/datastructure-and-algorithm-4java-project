@@ -6,7 +6,6 @@ package com.xhj.BTree;
  *
  * @param <K> - 键类型
  * @param <V> - 值类型
- *
  * @author XJks
  * @description B树
  */
@@ -269,6 +268,7 @@ public class BTree<K extends Comparable, V> {
             if (result.isExist()) {
                 return removeEntry(result.getIndex());
             }
+
             return null;
         }
 
@@ -354,13 +354,13 @@ public class BTree<K extends Comparable, V> {
          */
         public void insertEntry(Entry<K, V> entry, int index) {
             // 将entrys右移，为插入的元素腾出位置，并调整children
-            for (int i = entrySize; i > index; --i) {
+            for (int i = entrySize; i >= index; --i) {
                 entrys[i + 1] = entrys[i];
             }
             // 设置children的索引
             if (!isLeaf()) {
                 // 子结点的索引从0开始，entrys的索引从1开始，子结点的索引比entrys多一个
-                for (int i = entrySize; i >= index; --i) {
+                for (int i = entrySize; i >= index - 1; --i) {
                     children[i + 1] = children[i];
                 }
             }
@@ -636,7 +636,7 @@ public class BTree<K extends Comparable, V> {
      * @param key         - 给定的键
      * @return 如果B树中存在给定键关联的项，则返回删除的项，否则null
      */
-    private Entry<K, V> delete(BTreeNode<K, V> currentNode, K key) {
+    private Entry<K, V> remove(BTreeNode<K, V> currentNode, K key) {
         // 如果没有找到对应的结点，直接返回null
         if (currentNode == null) {
             return null;
@@ -738,7 +738,7 @@ public class BTree<K extends Comparable, V> {
                             // TODO:删除对应key的entry
                             Entry<K, V> oldEntry = mergeNode.removeEntry(key);
                             // 调整父亲结点，因为父亲结点的entry数量减少了1，需要对其进行调整
-                            adjustNodeIfNecessaryAfterDelete(parent);
+                            adjustNodeIfNecessaryAfterRemove(parent);
                             return oldEntry;
                         } else if (leftSiblingNode == null && rightSiblingNode != null) {
                             /**
@@ -769,7 +769,7 @@ public class BTree<K extends Comparable, V> {
                             // TODO:删除对应key的entry
                             Entry<K, V> oldEntry = mergeNode.removeEntry(key);
                             // 调整父亲结点，因为父亲结点的entry数量减少了1，需要对其进行调整
-                            adjustNodeIfNecessaryAfterDelete(parent);
+                            adjustNodeIfNecessaryAfterRemove(parent);
                             return oldEntry;
                         } else if (leftSiblingNode != null && rightSiblingNode != null) {
                             /**
@@ -805,7 +805,7 @@ public class BTree<K extends Comparable, V> {
                                 // TODO:删除对应key的entry
                                 Entry<K, V> oldEntry = mergeNode.removeEntry(key);
                                 // 调整父亲结点，因为父亲结点的entry数量减少了1，需要对其进行调整
-                                adjustNodeIfNecessaryAfterDelete(parent);
+                                adjustNodeIfNecessaryAfterRemove(parent);
                                 return oldEntry;
                             } else {
                                 /**
@@ -836,7 +836,7 @@ public class BTree<K extends Comparable, V> {
                                 // TODO:删除对应key的entry
                                 Entry<K, V> oldEntry = mergeNode.removeEntry(key);
                                 // 调整父亲结点，因为父亲结点的entry数量减少了1，需要对其进行调整
-                                adjustNodeIfNecessaryAfterDelete(parent);
+                                adjustNodeIfNecessaryAfterRemove(parent);
                                 return oldEntry;
                             }
                         }
@@ -865,23 +865,21 @@ public class BTree<K extends Comparable, V> {
                     // 2.3 前驱和后继结点的entry数量都等于最小值，任选一个结点交换父结点与子结点的entry，然后变为删除叶子结点的情况
                     boolean enablePredecessor = true;//这里默认选择前驱结点
                     if (enablePredecessor) {
-                        // 2.3.1 交换父结点与前驱结点的entry,
+                        // 2.3.1 将前驱结点的entry赋值给当前结点，然后删除前驱结点对应的entry，TODO:这里不能交换entry，如果交换了entry，可能会破坏B树的有序性，会影响二分计算索引
                         Entry<K, V> currentNodeEntry = currentNode.entryAt(searchResult.getIndex());
                         currentNode.setEntry(predecessorNode.entryAt(predecessorNode.size()), searchResult.getIndex());
-                        predecessorNode.setEntry(currentNodeEntry, predecessorNode.size());
-                        return delete(predecessorNode, key);
+                        return remove(predecessorNode, predecessorNode.entryAt(predecessorNode.size()).getKey());
                     } else {
-                        // 2.3.2 交换父结点与后继结点的entry
+                        // 2.3.2 将后继结点的entry赋值给当前结点，然后删除后继结点对应的entry，TODO:这里不能交换entry，如果交换了entry，可能会破坏B树的有序性，会影响二分计算索引
                         Entry<K, V> currentNodeEntry = currentNode.entryAt(searchResult.getIndex());
                         currentNode.setEntry(successorNode.entryAt(1), searchResult.getIndex());
-                        successorNode.setEntry(currentNodeEntry, 1);
-                        return delete(successorNode, key);
+                        return remove(successorNode, successorNode.entryAt(1).getKey());
                     }
                 }
             } else {
                 // 如果不存在，向下递归删除
                 BTreeNode<K, V> childNode = currentNode.childAt(searchResult.getIndex() - 1);
-                return delete(childNode, key);
+                return remove(childNode, key);
             }
         }
         return null;
@@ -918,9 +916,9 @@ public class BTree<K extends Comparable, V> {
     private BTreeNode<K, V> findSuccessorNode(BTreeNode<K, V> currentNode, K key) {
         // TODO:searchResult存储的索引是第一个大于等于key的索引
         SearchResult<V> searchResult = currentNode.searchKey(key);
-        // 如果存在，找到前驱结点的入口结点
+        // 找到后驱结点的入口结点
         BTreeNode<K, V> startNode = currentNode.childAt(searchResult.getIndex());
-        // 遍历循环查找前驱结点
+        // 遍历循环查找后驱结点
         BTreeNode<K, V> loopNode = startNode;
         while (loopNode != null && !loopNode.isLeaf()) {
             // 找到最左子结点进行遍历
@@ -934,7 +932,7 @@ public class BTree<K extends Comparable, V> {
      *
      * @param currentNode
      */
-    private void adjustNodeIfNecessaryAfterDelete(BTreeNode currentNode) {
+    private void adjustNodeIfNecessaryAfterRemove(BTreeNode currentNode) {
         // 获取当前结点的父结点
         BTreeNode parent = currentNode.getParent();
         // 1.如果当前结点的entry数量大于等于最小值，则不需要进行调整
@@ -947,10 +945,22 @@ public class BTree<K extends Comparable, V> {
             BTreeNode childNode = currentNode.childAt(0);
             currentNode.setChild(null, 0);
             childNode.setParent(null);
-        } else if (parent != null && currentNode.size() > 0 && currentNode.size() < minKeySize) {// TODO:3.如果当前结点的entry数量n满足 0 < n < minKeySize，且当前结点"不是"根结点时，则需要进行调整，需要寻求父结点与兄弟结点的帮助
-            // TODO:获取当前结点在父结点中的索引，searchResult存储的索引是第一个大于等于key的索引，由于溢出结点的entrys的下标范围为[1, 2t]，children的下标范围为[0, 2t]，children的下标范围比entrys多一个，可画图思考，该searchResult.getIndex() - 1刚好是当前结点在父结点中在children中的索引
-            SearchResult<V> searchResultTemp = parent.searchKey(currentNode.entryAt(1).getKey());
-            int index = searchResultTemp.getIndex() - 1;
+            // 设置新的根结点
+            root = childNode;
+            return;
+        } else if (parent != null && currentNode.size() + 1 < minKeySize) {// TODO:4.如果当前结点的entry数量加一小于minKeySize，且当前结点不是根结点时，则需要跟兄弟结点进行合并调整，因为向兄弟结点借一个关键字也不能维持形态，所以只能合并
+            // 求当前结点在父结点的索引
+            int index = 0;
+            if (currentNode.size() >= 1){
+                // TODO:如果当前结点有关键字，可以通过计算获取当前结点在父结点中的索引，searchResult存储的索引是第一个大于等于key的索引，由于溢出结点的entrys的下标范围为[1, 2t]，children的下标范围为[0, 2t]，children的下标范围比entrys多一个，可画图思考，该searchResult.getIndex() - 1刚好是当前结点在父结点中在children中的索引
+                SearchResult<V> searchResultTemp = parent.searchKey(currentNode.entryAt(1).getKey());
+                index = searchResultTemp.getIndex() - 1;
+            }else {
+                // TODO:因为该结点没有关键字，需要通过直接遍历的方式获取在父结点的索引
+                while (index <= parent.size() && parent.childAt(index) != currentNode) {
+                    index++;
+                }
+            }
 
             // 试图获取当前结点的左右兄弟
             BTreeNode<K, V> leftSiblingNode = null, rightSiblingNode = null;
@@ -961,27 +971,92 @@ public class BTree<K extends Comparable, V> {
                 rightSiblingNode = parent.childAt(index + 1);
             }
 
-            // TODO:3.1 如果只有左兄弟，没有右兄弟，则说明当前结点是最右边的结点
+            // TODO:4.1 如果只有左兄弟，没有右兄弟，则说明当前结点是最右边的结点
             if (leftSiblingNode != null && rightSiblingNode == null) {
-                /**
-                 * TODO:3.1.1 如果左兄弟结点的entry数量大于最小值，则可以借一个entry，通过父结点右旋，改变对应entry的位置就能保持原有树形结构
-                 *            聚焦父结点中分割左兄弟结点与当前结点的entry1，左兄弟结点中的最后一个entry2，当前结点的第一个entry3，右旋entry1，entry2上移到父结点中entry1的位置，entry1下移到当前结点中entry3的位置，entry3右移一项
-                 */
-                if (leftSiblingNode.size() > minKeySize) {
-                    // 将父结点的entry下移到当前结点中
-                    currentNode.insertEntry(parent.entryAt(index));
-                    // 将左兄弟结点的最后一个entry上移到父结点中
-                    parent.setEntry(leftSiblingNode.entryAt(leftSiblingNode.size()), index);
-                    // 设置当前结点不是叶子结点，需要考虑到子结点的连接关系，将左兄弟结点的最后一个子结点设置为当前结点的第一个子结点
-                    if (!currentNode.isLeaf()) {
-                        currentNode.setChild(leftSiblingNode.childAt(leftSiblingNode.size()), 0);
-                        leftSiblingNode.setChild(null, leftSiblingNode.size());
+                // 将当前结点，左兄弟结点，父亲结点中分割左兄弟结点与当前结点的entry进行合并
+                BTreeNode<K, V> mergeNode = new BTreeNode<>(t);
+                mergeNode.setLeaf(currentNode.isLeaf());
+                // 将左兄弟结点中的所有entry添加到合并结点中
+                for (int i = 1; i <= leftSiblingNode.size(); ++i) {
+                    mergeNode.addEntry(leftSiblingNode.entryAt(i));
+                    leftSiblingNode.setEntry(null, i);
+                }
+                // 将父亲结点中分割左兄弟结点与当前结点的entry添加到合并结点中
+                mergeNode.addEntry(parent.entryAt(index));
+                // 将当前结点中的所有entry添加到合并结点中
+                for (int i = 1; i <= currentNode.size(); ++i) {
+                    mergeNode.addEntry(currentNode.entryAt(i));
+                    currentNode.setEntry(null, i);
+                }
+                // 如果当前结点不是叶子结点，则还需要处理其子结点
+                if (!currentNode.isLeaf()) {
+                    // 将左兄弟结点和当前结点中的所有子结点添加到合并结点中，索引从0开始，范围为[0, mergeNode.size()]
+                    for (int i = 0; i <= mergeNode.size(); i++) {
+                        if (i <= leftSiblingNode.size()) {
+                            mergeNode.setChild(leftSiblingNode.childAt(i), i);
+                            leftSiblingNode.setChild(null, i);
+                        } else {
+                            // TODO:这里i - leftSiblingNode.size() - 1式子中的减一操作是为了让当前结点中的子结点们下标从0开始
+                            mergeNode.setChild(currentNode.childAt(i - leftSiblingNode.size() - 1), i);
+                            currentNode.setChild(null, i - leftSiblingNode.size() - 1);
+                        }
                     }
-                    // 删除左兄弟结点的最后一个entry
-                    leftSiblingNode.removeEntry(leftSiblingNode.size());
-                    return;
-                } else {
-                    // TODO:3.1.2 如果左兄弟结点的entry数量等于最小值，将当前结点，左兄弟结点，父亲结点中分割左兄弟结点与当前结点的entry进行合并
+                }
+                // 删除父亲结点中分割左兄弟结点与当前结点的entry
+                parent.removeEntry(index);
+                // 删除父亲结点与左兄弟结点的相关连接，TODO:因为removeEntry方法会调整子结点的连接关系，所以这里不需要调整父结点的索引
+                leftSiblingNode.setParent(null);
+                // 删除父亲结点与当前结点的相关连接，TODO:因为removeEntry方法会调整子结点的连接关系，所以这里不需要调整父结点的索引
+                currentNode.setParent(null);
+                // 添加父亲结点与合并结点mergeNode的连接
+                parent.setChild(mergeNode, index - 1);
+                // 调整父亲结点，因为父亲结点的entry数量减少了1，需要对其进行调整
+                adjustNodeIfNecessaryAfterRemove(parent);
+            } else if (leftSiblingNode == null && rightSiblingNode != null) {// TODO:4.2 如果没有左兄弟，只有右兄弟，则说明当前结点是最左边的结点
+                // 将当前结点，右兄弟结点，父亲结点中分割右兄弟结点与当前结点的entry进行合并
+                BTreeNode<K, V> mergeNode = new BTreeNode<>(t);
+                mergeNode.setLeaf(currentNode.isLeaf());
+                // 将当前结点中的所有entry添加到合并结点中
+                for (int i = 1; i <= currentNode.size(); ++i) {
+                    mergeNode.addEntry(currentNode.entryAt(i));
+                    currentNode.setEntry(null, i);
+                }
+                // 将父亲结点中分割右兄弟结点与当前结点的entry添加到合并结点中
+                mergeNode.addEntry(parent.entryAt(index + 1));
+                // 将右兄弟结点中的所有entry添加到合并结点中
+                for (int i = 1; i <= rightSiblingNode.size(); ++i) {
+                    mergeNode.addEntry(rightSiblingNode.entryAt(i));
+                    rightSiblingNode.setEntry(null, i);
+                }
+                // 如果当前结点不是叶子结点，则还需要处理其子结点
+                if (!currentNode.isLeaf()) {
+                    // 将右兄弟结点和当前结点中的所有子结点添加到合并结点中，索引从0开始，范围为[0, mergeNode.size()]
+                    for (int i = 0; i <= mergeNode.size(); i++) {
+                        if (i <= currentNode.size()) {
+                            mergeNode.setChild(currentNode.childAt(i), i);
+                            currentNode.setChild(null, i);
+                        } else {
+                            // TODO:这里i - currentNode.size() - 1式子中的减一操作是为了让右兄弟结点中的子结点们下标从0开始
+                            mergeNode.setChild(rightSiblingNode.childAt(i - currentNode.size() - 1), i);
+                            rightSiblingNode.setChild(null, i - currentNode.size() - 1);
+                        }
+                    }
+                }
+                // 删除父亲结点中分割右兄弟结点与当前结点的entry
+                parent.removeEntry(index + 1);
+                // 删除父亲结点与右兄弟结点的相关连接，TODO:因为removeEntry方法会调整子结点的连接关系，所以这里不需要调整父结点的索引
+                rightSiblingNode.setParent(null);
+                // 删除父亲结点与当前结点的相关连接，TODO:因为removeEntry方法会调整子结点的连接关系，所以这里不需要调整父结点的索引
+                currentNode.setParent(null);
+                // 添加父亲结点与合并结点mergeNode的连接
+                parent.setChild(mergeNode, index);
+                // 调整父亲结点，因为父亲结点的entry数量减少了1，需要对其进行调整
+                adjustNodeIfNecessaryAfterRemove(parent);
+            } else if (leftSiblingNode != null && rightSiblingNode != null) {
+                // TODO:4.3 如果同时有左右兄弟，则当前结点是中间结点，任选一个兄弟结点进行合并，即便是5.1或5.2的情况
+                boolean enableLeftSibling = true;//这里默认选择左兄弟结点
+                if (enableLeftSibling) {
+                    // 情况4.1
                     BTreeNode<K, V> mergeNode = new BTreeNode<>(t);
                     mergeNode.setLeaf(currentNode.isLeaf());
                     // 将左兄弟结点中的所有entry添加到合并结点中
@@ -1019,28 +1094,9 @@ public class BTree<K extends Comparable, V> {
                     // 添加父亲结点与合并结点mergeNode的连接
                     parent.setChild(mergeNode, index - 1);
                     // 调整父亲结点，因为父亲结点的entry数量减少了1，需要对其进行调整
-                    adjustNodeIfNecessaryAfterDelete(parent);
-                }
-            } else if (leftSiblingNode == null && rightSiblingNode != null) {// TODO:3.2 如果没有左兄弟，只有右兄弟，则说明当前结点是最左边的结点
-                /**
-                 * TODO:3.2.1 如果右兄弟结点的entry数量大于最小值，则可以借一个entry，通过父结点左旋，改变对应entry的位置就能保持原有树形结构
-                 *            聚焦父结点中分割右兄弟结点与当前结点的entry1，右兄弟结点中的第一个entry2，当前结点的最后一个entry3，左旋entry1，entry2上移到父结点中entry1的位置，entry1下移到当前结点中entry3的右边位置
-                 */
-                if (rightSiblingNode.size() > minKeySize) {
-                    // 将父结点的entry下移到当前结点中
-                    currentNode.insertEntry(parent.entryAt(index + 1));
-                    // 将右兄弟结点的第一个entry上移到父结点中
-                    parent.setEntry(rightSiblingNode.entryAt(1), index + 1);
-                    // 设置当前结点不是叶子结点，需要考虑到子结点的连接关系，将右兄弟结点的第一个子结点设置为当前结点的最后一个子结点
-                    if (!currentNode.isLeaf()) {
-                        currentNode.setChild(rightSiblingNode.childAt(0), currentNode.size());
-                        rightSiblingNode.setChild(null, 0);
-                    }
-                    // 删除右兄弟结点的第一个entry，TODO：removeEntry方法会丢失对应entry右子结点的连接关系，所以这里不能用removeEntry方法
-                    rightSiblingNode.leftShift();
-                    return;
+                    adjustNodeIfNecessaryAfterRemove(parent);
                 } else {
-                    // TODO:3.2.2 如果右兄弟结点的entry数量等于最小值，将当前结点，右兄弟结点，父亲结点中分割右兄弟结点与当前结点的entry进行合并
+                    // 情况4.2
                     BTreeNode<K, V> mergeNode = new BTreeNode<>(t);
                     mergeNode.setLeaf(currentNode.isLeaf());
                     // 将当前结点中的所有entry添加到合并结点中
@@ -1058,7 +1114,7 @@ public class BTree<K extends Comparable, V> {
                     // 如果当前结点不是叶子结点，则还需要处理其子结点
                     if (!currentNode.isLeaf()) {
                         // 将右兄弟结点和当前结点中的所有子结点添加到合并结点中，索引从0开始，范围为[0, mergeNode.size()]
-                        for (int i = 0; i < mergeNode.size(); i++) {
+                        for (int i = 0; i <= mergeNode.size(); i++) {
                             if (i <= currentNode.size()) {
                                 mergeNode.setChild(currentNode.childAt(i), i);
                                 currentNode.setChild(null, i);
@@ -1078,13 +1134,157 @@ public class BTree<K extends Comparable, V> {
                     // 添加父亲结点与合并结点mergeNode的连接
                     parent.setChild(mergeNode, index);
                     // 调整父亲结点，因为父亲结点的entry数量减少了1，需要对其进行调整
-                    adjustNodeIfNecessaryAfterDelete(parent);
+                    adjustNodeIfNecessaryAfterRemove(parent);
+                }
+            }
+            return;
+        } else if (parent != null && currentNode.size() + 1 == minKeySize) {// TODO:5.如果当前结点的entry数量n满足 0 < n < minKeySize，且当前结点"不是"根结点时，则需要进行调整，需要寻求父结点与兄弟结点的帮助
+            // 求当前结点在父结点的索引
+            int index = 0;
+            if (currentNode.size() >= 1){
+                // TODO:如果当前结点有关键字，可以通过计算获取当前结点在父结点中的索引，searchResult存储的索引是第一个大于等于key的索引，由于溢出结点的entrys的下标范围为[1, 2t]，children的下标范围为[0, 2t]，children的下标范围比entrys多一个，可画图思考，该searchResult.getIndex() - 1刚好是当前结点在父结点中在children中的索引
+                SearchResult<V> searchResultTemp = parent.searchKey(currentNode.entryAt(1).getKey());
+                index = searchResultTemp.getIndex() - 1;
+            }else {
+                // TODO:因为该结点没有关键字，需要通过直接遍历的方式获取在父结点的索引
+                while (index <= parent.size() && parent.childAt(index) != currentNode) {
+                    index++;
+                }
+            }
+
+            // 试图获取当前结点的左右兄弟
+            BTreeNode<K, V> leftSiblingNode = null, rightSiblingNode = null;
+            if (index > 0) {
+                leftSiblingNode = parent.childAt(index - 1);
+            }
+            if (index < parent.size()) {
+                rightSiblingNode = parent.childAt(index + 1);
+            }
+
+            // TODO:5.1 如果只有左兄弟，没有右兄弟，则说明当前结点是最右边的结点
+            if (leftSiblingNode != null && rightSiblingNode == null) {
+                /**
+                 * TODO:5.1.1 如果左兄弟结点的entry数量大于最小值，则可以借一个entry，通过父结点右旋，改变对应entry的位置就能保持原有树形结构
+                 *            聚焦父结点中分割左兄弟结点与当前结点的entry1，左兄弟结点中的最后一个entry2，当前结点的第一个entry3，右旋entry1，entry2上移到父结点中entry1的位置，entry1下移到当前结点中entry3的位置，entry3右移一项
+                 */
+                if (leftSiblingNode.size() > minKeySize) {
+                    // 将父结点的entry下移到当前结点中
+                    currentNode.insertEntry(parent.entryAt(index));
+                    // 将左兄弟结点的最后一个entry上移到父结点中
+                    parent.setEntry(leftSiblingNode.entryAt(leftSiblingNode.size()), index);
+                    // 设置当前结点不是叶子结点，需要考虑到子结点的连接关系，将左兄弟结点的最后一个子结点设置为当前结点的第一个子结点
+                    if (!currentNode.isLeaf()) {
+                        currentNode.setChild(leftSiblingNode.childAt(leftSiblingNode.size()), 0);
+                        leftSiblingNode.setChild(null, leftSiblingNode.size());
+                    }
+                    // 删除左兄弟结点的最后一个entry
+                    leftSiblingNode.removeEntry(leftSiblingNode.size());
+                    return;
+                } else {
+                    // TODO:5.1.2 如果左兄弟结点的entry数量等于最小值，将当前结点，左兄弟结点，父亲结点中分割左兄弟结点与当前结点的entry进行合并
+                    BTreeNode<K, V> mergeNode = new BTreeNode<>(t);
+                    mergeNode.setLeaf(currentNode.isLeaf());
+                    // 将左兄弟结点中的所有entry添加到合并结点中
+                    for (int i = 1; i <= leftSiblingNode.size(); ++i) {
+                        mergeNode.addEntry(leftSiblingNode.entryAt(i));
+                        leftSiblingNode.setEntry(null, i);
+                    }
+                    // 将父亲结点中分割左兄弟结点与当前结点的entry添加到合并结点中
+                    mergeNode.addEntry(parent.entryAt(index));
+                    // 将当前结点中的所有entry添加到合并结点中
+                    for (int i = 1; i <= currentNode.size(); ++i) {
+                        mergeNode.addEntry(currentNode.entryAt(i));
+                        currentNode.setEntry(null, i);
+                    }
+                    // 如果当前结点不是叶子结点，则还需要处理其子结点
+                    if (!currentNode.isLeaf()) {
+                        // 将左兄弟结点和当前结点中的所有子结点添加到合并结点中，索引从0开始，范围为[0, mergeNode.size()]
+                        for (int i = 0; i <= mergeNode.size(); i++) {
+                            if (i <= leftSiblingNode.size()) {
+                                mergeNode.setChild(leftSiblingNode.childAt(i), i);
+                                leftSiblingNode.setChild(null, i);
+                            } else {
+                                // TODO:这里i - leftSiblingNode.size() - 1式子中的减一操作是为了让当前结点中的子结点们下标从0开始
+                                mergeNode.setChild(currentNode.childAt(i - leftSiblingNode.size() - 1), i);
+                                currentNode.setChild(null, i - leftSiblingNode.size() - 1);
+                            }
+                        }
+                    }
+                    // 删除父亲结点中分割左兄弟结点与当前结点的entry
+                    parent.removeEntry(index);
+                    // 删除父亲结点与左兄弟结点的相关连接，TODO:因为removeEntry方法会调整子结点的连接关系，所以这里不需要调整父结点的索引
+                    leftSiblingNode.setParent(null);
+                    // 删除父亲结点与当前结点的相关连接，TODO:因为removeEntry方法会调整子结点的连接关系，所以这里不需要调整父结点的索引
+                    currentNode.setParent(null);
+                    // 添加父亲结点与合并结点mergeNode的连接
+                    parent.setChild(mergeNode, index - 1);
+                    // 调整父亲结点，因为父亲结点的entry数量减少了1，需要对其进行调整
+                    adjustNodeIfNecessaryAfterRemove(parent);
+                }
+            } else if (leftSiblingNode == null && rightSiblingNode != null) {// TODO:5.2 如果没有左兄弟，只有右兄弟，则说明当前结点是最左边的结点
+                /**
+                 * TODO:5.2.1 如果右兄弟结点的entry数量大于最小值，则可以借一个entry，通过父结点左旋，改变对应entry的位置就能保持原有树形结构
+                 *            聚焦父结点中分割右兄弟结点与当前结点的entry1，右兄弟结点中的第一个entry2，当前结点的最后一个entry3，左旋entry1，entry2上移到父结点中entry1的位置，entry1下移到当前结点中entry3的右边位置
+                 */
+                if (rightSiblingNode.size() > minKeySize) {
+                    // 将父结点的entry下移到当前结点中
+                    currentNode.insertEntry(parent.entryAt(index + 1));
+                    // 将右兄弟结点的第一个entry上移到父结点中
+                    parent.setEntry(rightSiblingNode.entryAt(1), index + 1);
+                    // 设置当前结点不是叶子结点，需要考虑到子结点的连接关系，将右兄弟结点的第一个子结点设置为当前结点的最后一个子结点
+                    if (!currentNode.isLeaf()) {
+                        currentNode.setChild(rightSiblingNode.childAt(0), currentNode.size());
+                        rightSiblingNode.setChild(null, 0);
+                    }
+                    // 删除右兄弟结点的第一个entry，TODO：removeEntry方法会丢失对应entry右子结点的连接关系，所以这里不能用removeEntry方法
+                    rightSiblingNode.leftShift();
+                    return;
+                } else {
+                    // TODO:5.2.2 如果右兄弟结点的entry数量等于最小值，将当前结点，右兄弟结点，父亲结点中分割右兄弟结点与当前结点的entry进行合并
+                    BTreeNode<K, V> mergeNode = new BTreeNode<>(t);
+                    mergeNode.setLeaf(currentNode.isLeaf());
+                    // 将当前结点中的所有entry添加到合并结点中
+                    for (int i = 1; i <= currentNode.size(); ++i) {
+                        mergeNode.addEntry(currentNode.entryAt(i));
+                        currentNode.setEntry(null, i);
+                    }
+                    // 将父亲结点中分割右兄弟结点与当前结点的entry添加到合并结点中
+                    mergeNode.addEntry(parent.entryAt(index + 1));
+                    // 将右兄弟结点中的所有entry添加到合并结点中
+                    for (int i = 1; i <= rightSiblingNode.size(); ++i) {
+                        mergeNode.addEntry(rightSiblingNode.entryAt(i));
+                        rightSiblingNode.setEntry(null, i);
+                    }
+                    // 如果当前结点不是叶子结点，则还需要处理其子结点
+                    if (!currentNode.isLeaf()) {
+                        // 将右兄弟结点和当前结点中的所有子结点添加到合并结点中，索引从0开始，范围为[0, mergeNode.size()]
+                        for (int i = 0; i <= mergeNode.size(); i++) {
+                            if (i <= currentNode.size()) {
+                                mergeNode.setChild(currentNode.childAt(i), i);
+                                currentNode.setChild(null, i);
+                            } else {
+                                // TODO:这里i - currentNode.size() - 1式子中的减一操作是为了让右兄弟结点中的子结点们下标从0开始
+                                mergeNode.setChild(rightSiblingNode.childAt(i - currentNode.size() - 1), i);
+                                rightSiblingNode.setChild(null, i - currentNode.size() - 1);
+                            }
+                        }
+                    }
+                    // 删除父亲结点中分割右兄弟结点与当前结点的entry
+                    parent.removeEntry(index + 1);
+                    // 删除父亲结点与右兄弟结点的相关连接，TODO:因为removeEntry方法会调整子结点的连接关系，所以这里不需要调整父结点的索引
+                    rightSiblingNode.setParent(null);
+                    // 删除父亲结点与当前结点的相关连接，TODO:因为removeEntry方法会调整子结点的连接关系，所以这里不需要调整父结点的索引
+                    currentNode.setParent(null);
+                    // 添加父亲结点与合并结点mergeNode的连接
+                    parent.setChild(mergeNode, index);
+                    // 调整父亲结点，因为父亲结点的entry数量减少了1，需要对其进行调整
+                    adjustNodeIfNecessaryAfterRemove(parent);
                 }
             } else if (leftSiblingNode != null && rightSiblingNode != null) {
-                // TODO:3.3 如果同时有左右兄弟，，则当前结点是中间结点，任选一个兄弟结点进行合并，即便是3.1或3.2的情况
+                // TODO:5.3 如果同时有左右兄弟，则当前结点是中间结点，任选一个兄弟结点进行合并，即便是5.1或5.2的情况
                 boolean enableLeftSibling = true;//这里默认选择左兄弟结点
                 if (enableLeftSibling) {
-                    // 情况3.1
+                    // 情况5.1
                     if (leftSiblingNode.size() > minKeySize) {
                         // 将父结点的entry下移到当前结点中
                         currentNode.insertEntry(parent.entryAt(index));
@@ -1135,10 +1335,10 @@ public class BTree<K extends Comparable, V> {
                         // 添加父亲结点与合并结点mergeNode的连接
                         parent.setChild(mergeNode, index - 1);
                         // 调整父亲结点，因为父亲结点的entry数量减少了1，需要对其进行调整
-                        adjustNodeIfNecessaryAfterDelete(parent);
+                        adjustNodeIfNecessaryAfterRemove(parent);
                     }
                 } else {
-                    // 情况3.2
+                    // 情况5.2
                     if (rightSiblingNode.size() > minKeySize) {
                         // 将父结点的entry下移到当前结点中
                         currentNode.insertEntry(parent.entryAt(index + 1));
@@ -1170,7 +1370,7 @@ public class BTree<K extends Comparable, V> {
                         // 如果当前结点不是叶子结点，则还需要处理其子结点
                         if (!currentNode.isLeaf()) {
                             // 将右兄弟结点和当前结点中的所有子结点添加到合并结点中，索引从0开始，范围为[0, mergeNode.size()]
-                            for (int i = 0; i < mergeNode.size(); i++) {
+                            for (int i = 0; i <= mergeNode.size(); i++) {
                                 if (i <= currentNode.size()) {
                                     mergeNode.setChild(currentNode.childAt(i), i);
                                     currentNode.setChild(null, i);
@@ -1190,13 +1390,13 @@ public class BTree<K extends Comparable, V> {
                         // 添加父亲结点与合并结点mergeNode的连接
                         parent.setChild(mergeNode, index);
                         // 调整父亲结点，因为父亲结点的entry数量减少了1，需要对其进行调整
-                        adjustNodeIfNecessaryAfterDelete(parent);
+                        adjustNodeIfNecessaryAfterRemove(parent);
                     }
                 }
             }
-        }else {
-            // 该情况是currentNode.size() == 0的情况，不会出现
-            throw new BTreeException("当前结点的entry数量为0，无法进行删除操作");
+        } else {
+            // 该情况不存在
+            throw new BTreeException("异常");
         }
     }
 
@@ -1223,8 +1423,8 @@ public class BTree<K extends Comparable, V> {
      * @param key - 给定的键
      * @return 如果B树中存在给定键关联的项，则返回删除的项，否则null
      */
-    public V delete(K key) {
-        Entry<K, V> oldEntry = delete(root, key);
+    public V remove(K key) {
+        Entry<K, V> oldEntry = remove(root, key);
         return oldEntry != null ? oldEntry.getValue() : null;
     }
 
