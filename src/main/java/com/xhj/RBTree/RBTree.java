@@ -150,9 +150,7 @@ public class RBTree<K extends Comparable, V> {
 
 
     /**
-     * TODO:
-     *     1.从根结点出发插入对应元素，这里不使用递归方式，而是使用循环方式，因为递归会导致栈溢出
-     *     2.该方法只考虑插入元素，不考虑红黑树性质的维护
+     * TODO:从根结点出发插入对应元素，这里不使用递归方式，而是使用循环方式，因为递归会导致栈溢出
      *
      * @param rootNode
      * @param entry
@@ -195,29 +193,6 @@ public class RBTree<K extends Comparable, V> {
      * @return
      */
     public V remove(K key) {
-        /**
-         * TODO:红黑树本质其实是一颗2-3-4树(即4阶B树)
-         *      1.聚焦黑色结点，将黑色结点及其红色子结点看成一个整体，这个整体就是4阶B树的一个结点，其中黑色结点是核心关键字，上溢或下溢时都只会对黑色结点进行移动
-         *      2.通过上面一句话分析，红黑树变成4阶B树后，主要有4大类结点：
-         *        (1) 黑色结点没有红色子结点，整体记为：黑
-         *        (2) 黑色结点只有右侧红色子结点，整体记为：黑-红
-         *        (3) 黑色结点只有左侧红色子结点，整体记为：红-黑
-         *        (4) 黑色结点有左右红色子结点，整体记为：红-黑-红
-         *      3.通过上面分析，红黑树的删除操作可以类似看成是4阶B树的删除操作
-         *      4.红黑树的删除跟二叉树的删除类似，如果删除的是分支结点，则需要找到对应前驱或后继结点，交换关键字后删除对应前驱或后继结点。如果删除的是叶子结点，则直接删除对应结点。总之，红黑树的删除操作是通过删除叶子结点来实现的。
-         *      5.因为红黑树的实际删除动作是在叶子结点中进行的，所以执行删除动作时，我们主要聚焦对应删除位置叶子结点的对应4阶B树结点，这样删除操作就可以分为4大类
-         *        (1) 删除位置对应的4阶B树结点为"黑"
-         *            a.如果该位置的结点是根结点，可以直接删除。否则就需要调整后再删除，因为该结点的关键字数量为1，删除操作会导致该结点的关键字数量不满足B树性质。
-         *            b.如果该位置的结点不是根结点，且有兄弟结点，且兄弟结点是黑色结点，且兄弟结点对应的B树结点关键字数量大于1，则可以向兄弟结点借一个关键字，删除后仍能保持红黑树性质。
-         *            c.如果该位置的结点不是根结点，且有兄弟结点，且兄弟结点是黑色结点，且兄弟结点对应的B树结点关键字数量等于1，则需要合并当前结点和兄弟结点及其父结点，删除对应关键字后，父结点变黑，兄弟结点变红，然后向上传递下溢信号，因为父结点原来的位置已经没有关键字了，可能会导致父结点的关键字数量不满足B树性质，所以需要继续向上调整修复树形结构(主要操作是对父结点原来位置的空栋结点进行调整)
-         *        (2) 删除位置对应的4阶B树结点为"黑-红"
-         *            直接删除其中的红色结点，删除后仍能保持红黑树性质。
-         *        (3) 删除位置对应的4阶B树结点为"红-黑"
-         *            直接删除其中的红色结点，删除后仍能保持红黑树性质。
-         *        (4) 删除位置对应的4阶B树结点为"红-黑-红"
-         *            直接删除旗帜的某一红色结点，删除后仍能保持红黑树性质。
-         */
-
         // 判断key是否为空
         if (key == null) {
             throw new RBTreeException("键为空");
@@ -296,7 +271,7 @@ public class RBTree<K extends Comparable, V> {
                 return currentNode.entry.getValue();
             } else {
                 // 1.2 处理删除的叶子结点(非根结点)是黑色结点的情况，因为该情况很复杂，需要单独处理。
-                adjustBeforeRemoveByAskHelpToSibling(currentNode);
+                adjustBeforeRemove(currentNode);
                 RBTreeNode<K, V> parent = currentNode.parent;
                 // 1.3 切断当前结点与父结点的关系
                 if(currentNode.isLeftChild()){
@@ -330,7 +305,7 @@ public class RBTree<K extends Comparable, V> {
     }
 
     /**
-     * 平衡删除操作，参考链接：https://blog.csdn.net/qq_40843865/article/details/102498310
+     *
      * 删除操作不推荐按照4阶B树的删除思想进行编码，因为情况太多太杂，不太好处理，所以我这里直接根据如何维护红黑树的性质进行删除
      * 1.情况1：删除后，以currentNode为根结点的子树黑高-1，为了维护红黑树的性质，需要在删除前向兄弟结点求助，使其当前结点的黑高+1，兄弟结点黑高不变，使其删除后仍然满足红黑树的性质。
      * 2.情况2：如果兄弟结点无能为力，则使兄弟结点黑高-1，目的转为使父结点代表的子树黑高+1
@@ -338,7 +313,7 @@ public class RBTree<K extends Comparable, V> {
      *
      * @param currentNode 需要调整的结点，当前结点一定是黑色结点
      */
-    private void adjustBeforeRemoveByAskHelpToSibling(RBTreeNode<K, V> currentNode) {
+    private void adjustBeforeRemove(RBTreeNode<K, V> currentNode) {
         RBTreeNode<K, V> parent = currentNode.getParent();
         // 1. 如果当前结点是根结点，调整结束
         if (parent == null) {
@@ -359,7 +334,7 @@ public class RBTree<K extends Comparable, V> {
                 rightSiblingNode.color = RBTreeNode.BLACK;
                 parent.color = RBTreeNode.RED;
                 // 继续调整currentNode
-                adjustBeforeRemoveByAskHelpToSibling(currentNode);
+                adjustBeforeRemove(currentNode);
             } else {
                 // 2.1.2 如果兄弟结点是黑色结点(父结点颜色未知，且兄弟结点可能有红色子结点，目的使借用红色结点和父结点变色使当前结点黑高+1)
                 if (rightSiblingNode.leftChild != null && rightSiblingNode.leftChild.color == RBTreeNode.RED){
@@ -397,7 +372,7 @@ public class RBTree<K extends Comparable, V> {
                         // 2.1.2.3.2 如果兄弟结点是黑色结点，且没有右侧红色子结点，且父结点颜色为黑色。兄弟结点变红 -> 继续调整父结点
                         rightSiblingNode.color = RBTreeNode.RED;
                         // 继续向上调整
-                        adjustBeforeRemoveByAskHelpToSibling(parent);
+                        adjustBeforeRemove(parent);
                     }
                 }
             }
@@ -413,7 +388,7 @@ public class RBTree<K extends Comparable, V> {
                 leftSiblingNode.color = RBTreeNode.BLACK;
                 parent.color = RBTreeNode.RED;
                 // 继续调整currentNode
-                adjustBeforeRemoveByAskHelpToSibling(currentNode);
+                adjustBeforeRemove(currentNode);
                 return;
             } else {
                 // 2.2.2 如果兄弟结点是黑色结点(父结点颜色未知，且兄弟结点可能有红色子结点，目的使借用红色结点和父结点变色使当前结点黑高+1)
@@ -452,7 +427,7 @@ public class RBTree<K extends Comparable, V> {
                         // 2.2.2.3.2 如果兄弟结点是黑色结点，且没有右侧红色子结点，且父结点颜色为黑色。兄弟结点变红 -> 继续调整父结点
                         leftSiblingNode.color = RBTreeNode.RED;
                         // 继续向上调整
-                        adjustBeforeRemoveByAskHelpToSibling(parent);
+                        adjustBeforeRemove(parent);
                     }
                 }
             }

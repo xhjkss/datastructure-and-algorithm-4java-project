@@ -1,6 +1,5 @@
 package com.xhj;
 
-import com.xhj.BTree.BTree;
 import com.xhj.RBTree.RBTree;
 import org.junit.Test;
 
@@ -15,17 +14,22 @@ import java.util.Random;
 
 public class RBTreeTest {
     @Test
-    public void testPut() {
+    public void test1() {
         RBTree<Integer, String> tree = new RBTree<>();
-        for (int i = 1; i <= 10; i++) {
+        for (int i = 1; i <= 100; i++) {
             tree.put(i, "Value" + i);
+            System.out.println("--------------------------------------------------------------------------------------------------------------------------------------------------------\n\n\n");
+            tree.visualize();
+        }
+        for (int i = 1; i <= 100; i++) {
+            tree.remove(i);
             System.out.println("--------------------------------------------------------------------------------------------------------------------------------------------------------\n\n\n");
             tree.visualize();
         }
     }
 
     @Test
-    public void testRemove() {
+    public void test2() {
         RBTree<Integer, String> tree = new RBTree<>();
         // 随机插入后删除
         Random random = new Random();
