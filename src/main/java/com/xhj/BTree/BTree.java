@@ -659,7 +659,7 @@ public class BTree<K extends Comparable, V> {
                         return currentNode.removeEntry(searchResult.getIndex());
                     } else {
                         /**
-                         * 1.1.2.2 TODO:当前结点父节点不为空，则需要寻求父亲结点和左右兄弟结点的帮助
+                         * 1.1.2.2 TODO:当前结点父结点不为空，则需要寻求父亲结点和左右兄弟结点的帮助
                          *              疑问：为啥需要父亲结点和兄弟结点，两个结点的帮助呢？只依靠父亲结点不可以吗？
                          *              回答：
                          *                   1.如果向父亲结点借一个entry，父亲结点的entry数量也会减少1，可能会导致父亲结点的entry数量小于最小值
