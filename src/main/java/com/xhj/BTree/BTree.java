@@ -472,7 +472,7 @@ public class BTree<K extends Comparable, V> {
      */
     public V search(K key) {
         if (root == null) {
-            throw new BTreeException("B树为空");
+            return null;
         }
         return search(root, key);
     }
