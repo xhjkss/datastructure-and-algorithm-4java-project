@@ -672,12 +672,7 @@ public class BTree<K extends Comparable, V> {
 
                         // 试图获取当前结点的左右兄弟
                         BTreeNode<K, V> leftSiblingNode = null, rightSiblingNode = null;
-                        if (index > 0) {
-                            leftSiblingNode = parent.childAt(index - 1);
-                        }
-                        if (index < parent.size()) {
-                            rightSiblingNode = parent.childAt(index + 1);
-                        }
+
 
                         /**
                          * 1.1.2.2.1 试图"单独"寻求当前结点左兄弟结点的帮助

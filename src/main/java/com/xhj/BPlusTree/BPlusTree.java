@@ -1,12 +1,6 @@
 package com.xhj.BPlusTree;
 
 
-import com.xhj.BTree.BTree;
-
-import java.lang.reflect.Array;
-import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.Type;
-
 /**
  * BTree
  *
@@ -248,6 +242,16 @@ public class BPlusTree<K extends Comparable, V> {
         abstract V get(K key);
 
         /**
+         * 获取给定索引的key
+         *
+         * @param index
+         * @return
+         */
+        K getKey(int index) {
+            return (K) keys[index];
+        }
+
+        /**
          * 删除当前结点或其子树中对应的key的项
          *
          * @param key
@@ -376,15 +380,47 @@ public class BPlusTree<K extends Comparable, V> {
             }
         }
 
+        K remove(int index) {
+            K oldValue = (K) keys[index];
+            // 该结点内部keys和children左移
+            for (int i = index; i < keySize; ++i) {
+                keys[i] = keys[i + 1];
+                children[i] = children[i + 1];
+            }
+            // 删除最后一个key和child
+            keys[keySize] = null;
+            children[keySize] = null;
+            // 调整关键字数量
+            keySize--;
+            return oldValue;
+        }
+
+        // 删除右兄弟结点的第一个关键字，TODO：remove方法会丢失对应关键字右子结点的连接关系，所以这里不能用remove方法
+        public void leftShift() {
+            // 该结点内部关键字左移
+            for (int i = 1; i < keySize; ++i) {
+                keys[i] = keys[i + 1];
+            }
+            // 删除最后一个关键字
+            keys[keySize] = null;
+            // 该结点内部子结点children左移
+            for (int i = 0; i < keySize; ++i) {
+                children[i] = children[i + 1];
+            }
+            // 删除最后一个子结点
+            children[keySize] = null;
+            keySize--;
+        }
+
         @Override
         public String toString() {
             StringBuilder sb = new StringBuilder();
             sb.append("BranchNode{");
             for (int i = 1; i <= maxKeySize + 1; i++) {
                 if (keys[i] != null) {
-                    sb.append(i + ":" + keys[i]);
+                    sb.append(keys[i]);
                 } else {
-                    sb.append(i + ":" + "null");
+                    sb.append("null");
                 }
                 if (i < maxKeySize + 1) {
                     sb.append(", ");
@@ -516,6 +552,26 @@ public class BPlusTree<K extends Comparable, V> {
             }
         }
 
+        /**
+         * 直接设置结点中给定索引位置的value，TODO:不考虑自动调整keys和values的顺序问题
+         *
+         * @param value
+         * @param index
+         */
+        public void setValue(V value, int index) {
+            values[index] = value;
+        }
+
+        /**
+         * 获取给定索引的value
+         *
+         * @param index
+         * @return
+         */
+        V getValue(int index) {
+            return (V) values[index];
+        }
+
         @Override
         V remove(K key) {
             SearchResult result = searchKey(key);
@@ -554,9 +610,9 @@ public class BPlusTree<K extends Comparable, V> {
             sb.append("LeafNode{");
             for (int i = 1; i <= maxKeySize + 1; i++) {
                 if (keys[i] != null) {
-                    sb.append(i + ":" + keys[i]);
+                    sb.append(keys[i] + ":" + values[i]);
                 } else {
-                    sb.append(i + ":" + "null");
+                    sb.append("null");
                 }
                 if (i < maxKeySize + 1) {
                     sb.append(", ");
@@ -572,7 +628,7 @@ public class BPlusTree<K extends Comparable, V> {
 
     /**
      * 根据算法导论第3版定义B+树，t是B+树的最小度数，且t >= 2
-     * 根据B+树的定义，B+树的每个非根结点的关键字数n满足(t - 1) <= n <= (2t - 1)
+     * 根据B+树的定义，B+树的每个非叶子结点的关键字数n满足(t - 1) <= n <= (2t - 1)，TODO:经过查询资料，B+树在关键字数量的限制是在非叶子结点(即分支结点)，叶子结点上没有该限制
      */
     private int t = DEFAULT_T;
 
@@ -612,7 +668,7 @@ public class BPlusTree<K extends Comparable, V> {
      */
     public V search(K key) {
         if (root == null) {
-            throw new BPlusTreeException("B+树为空");
+            return null;
         }
         return search(root, key);
     }
@@ -632,15 +688,16 @@ public class BPlusTree<K extends Comparable, V> {
         if (node instanceof BranchNode) {
             // 如果分支结点中存在相等的关键字，则从所查找关键字的右侧继续查询
             if (result.isExist()) {
-                return ((BranchNode<K, V>) node).children[result.getIndex()].get(key);
+                return search(((BranchNode<K, V>) node).childAt(result.getIndex()), key);
             } else {
-                // 如果分支结点中不存在相等的关键字，则从所查找关键字的左侧继续查询
-                return ((BranchNode<K, V>) node).children[result.getIndex() - 1].get(key);
+                return search(((BranchNode<K, V>) node).childAt(result.getIndex() - 1), key);
             }
         } else {
             // 如果是叶子结点，直接查询
             if (result.isExist()) {
-                return ((LeafNode<K, V>) node).get(key);
+                V value = ((LeafNode<K, V>) node).getValue(result.getIndex());
+                ;
+                return value;
             } else {
                 return null;
             }
@@ -657,7 +714,7 @@ public class BPlusTree<K extends Comparable, V> {
             node = ((BranchNode<K, V>) node).childAt(0);
         }
         // 顺序扫描叶子结点
-        LeafNode <K, V> leafNode = (LeafNode<K, V>) node;
+        LeafNode<K, V> leafNode = (LeafNode<K, V>) node;
         while (leafNode != null) {
             System.out.println(leafNode);
             System.out.println("--->");
@@ -724,7 +781,9 @@ public class BPlusTree<K extends Comparable, V> {
                 // 将溢出子结点中索引(索引从1开始，范围为1到2t)为[t + 1, 2t]的t项插入新的结点中，包含midKey
                 for (int i = t + 1; i <= maxKeySize + 1; ++i) {
                     rightSiblingNode.setKey(currentNode.keyAt(i), i - t);
+                    rightSiblingNode.setValue(((LeafNode<K, V>) currentNode).getValue(i), i - t);
                     currentNode.setKey(null, i);
+                    ((LeafNode<K, V>) currentNode).setValue(null, i);
                 }
 
                 // 改变溢出子结点的keySize
@@ -742,8 +801,11 @@ public class BPlusTree<K extends Comparable, V> {
                 parentNode.keySize = 1;
 
                 // 连接currentNode和rightSiblingNode
+                LeafNode<K, V> nextNode = ((LeafNode<K, V>) currentNode).getNextNode();
                 ((LeafNode<K, V>) currentNode).setNextNode(rightSiblingNode);
                 rightSiblingNode.setPreNode((LeafNode<K, V>) currentNode);
+                rightSiblingNode.setNextNode(nextNode);
+                if (nextNode != null) nextNode.setPreNode(rightSiblingNode);
                 return;
             }
         } else {
@@ -812,7 +874,9 @@ public class BPlusTree<K extends Comparable, V> {
                 // 将溢出子结点中索引(索引从1开始，范围为1到2t)为[t + 1, 2t]的t项插入新的结点中，包含midKey
                 for (int i = t + 1; i <= maxKeySize + 1; ++i) {
                     rightSiblingNode.setKey(currentNode.keyAt(i), i - t);
+                    rightSiblingNode.setValue(((LeafNode<K, V>) currentNode).getValue(i), i - t);
                     currentNode.setKey(null, i);
+                    ((LeafNode<K, V>) currentNode).setValue(null, i);
                 }
 
                 // 改变溢出子结点的keySize
@@ -831,22 +895,24 @@ public class BPlusTree<K extends Comparable, V> {
                 ((BranchNode<K, V>) parentNode).setChild(rightSiblingNode, midKeyIndex);
 
                 // 连接currentNode和rightSiblingNode
+                LeafNode<K, V> nextNode = ((LeafNode<K, V>) currentNode).getNextNode();
                 ((LeafNode<K, V>) currentNode).setNextNode(rightSiblingNode);
                 rightSiblingNode.setPreNode((LeafNode<K, V>) currentNode);
+                rightSiblingNode.setNextNode(nextNode);
+                if (nextNode != null) nextNode.setPreNode(rightSiblingNode);
 
                 // 递归向上调整父结点
                 splitNodeIfNecessary(parentNode);
             }
-
         }
     }
 
     /**
      * 在一个结点中插入给定的项。
      *
-     * @param node - 结点
-     * @param key  - 给定的键
-     * @param key  - 给定的值
+     * @param node  - 结点
+     * @param key   - 给定的键
+     * @param value - 给定的值
      * @return 如果B+树中存在给定键关联的项，则返回删除的项，否则null
      */
     private V insert(Node<K, V> node, K key, V value) {
@@ -857,7 +923,7 @@ public class BPlusTree<K extends Comparable, V> {
             splitNodeIfNecessary(node);
             return oldValue;
         } else {
-            //找到key在给定结点应该插入的位置，那么key应该插入该位置对应的子树中
+            // 找到key在给定结点应该插入的位置，那么key应该插入该位置对应的子树中
             SearchResult result = node.searchKey(key);
             // 如果分支结点中存在相等的关键字，则从所查找关键字的右侧继续插入
             if (result.isExist()) {
@@ -873,6 +939,297 @@ public class BPlusTree<K extends Comparable, V> {
 
 
     /**
+     * 从以给定<code>currentNode</code>为根的子树中删除与给定键关联的项。
+     *
+     * @param currentNode - 结点
+     * @param key         - 给定的键
+     * @return 如果B+树中存在给定键关联的项，则返回删除的项，否则null
+     */
+    private V remove(Node<K, V> currentNode, K key) {
+        // 如果没有找到对应的结点，直接返回null
+        if (currentNode == null) {
+            return null;
+        }
+        // 当前结点是叶子结点
+        if (currentNode instanceof LeafNode) {
+            SearchResult searchResult = currentNode.searchKey(key);
+            // 当前结点存在对应key的值
+            if (searchResult.isExist()) {
+                V oldVlaue = ((LeafNode<K, V>) currentNode).remove(searchResult.getIndex());
+                // 当前结点删除后为空需要进行调整
+                adjustNodeIfNecessaryAfterRemove(currentNode);
+                return oldVlaue;
+            }
+        } else {
+            // 找到key在给定结点的位置，继续查找对应子树
+            SearchResult result = currentNode.searchKey(key);
+            // 如果分支结点中存在相等的关键字，则从所查找关键字的右侧继续查找
+            if (result.isExist()) {
+                Node<K, V> childNode = ((BranchNode<K, V>) currentNode).childAt(result.getIndex());
+                return remove(childNode, key);
+            } else {
+                // 如果分支结点中存在相等的关键字，则从所查找关键字的左侧继续查找
+                Node<K, V> childNode = ((BranchNode<K, V>) currentNode).childAt(result.getIndex() - 1);
+                return remove(childNode, key);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * B+树删除后调整对应结点
+     * 如果当前结点是叶子结点，且关键字数量等于0，则需要调整。
+     * 如果当前结点是分支结点，且关键字数量小于t-1，则需要调整。
+     *
+     * @param currentNode
+     */
+    private void adjustNodeIfNecessaryAfterRemove(Node<K, V> currentNode) {
+        if (currentNode == null) {
+            return;
+        }
+        if (currentNode instanceof LeafNode) {
+            if (currentNode.size() == 0) {
+                // 寻求父结点和兄弟结点的帮助
+                BranchNode parent = (BranchNode) currentNode.getParent();
+                // 如果当前结点没有父结点，则说明当前结点是根结点，无需调整
+                if (parent == null) {
+                    return;
+                } else {
+                    // 如果当前结点有父结点，则需要调整
+                    // 获取当前结点在父结点中的索引
+                    int index = 0;
+                    while (index <= parent.size() && parent.childAt(index) != currentNode) {
+                        index++;
+                    }
+                    // 获取左右兄弟
+                    LeafNode<K, V> leftSiblingNode = null, rightSiblingNode = null;
+                    if (index > 0) {
+                        leftSiblingNode = (LeafNode) parent.childAt(index - 1);
+                    }
+                    if (index < parent.size()) {
+                        rightSiblingNode = (LeafNode) parent.childAt(index + 1);
+                    }
+                    // 如果当前结点有左兄弟，且左兄弟结点的关键字数量大于1，则可以向左兄弟结点借一个关键字
+                    if (leftSiblingNode != null && leftSiblingNode.size() > 1) {
+                        // 获取左兄弟结点的最后一个<K,V>键值对，并从左兄弟结点中删除
+                        K key = leftSiblingNode.getKey(leftSiblingNode.size());
+                        V value = leftSiblingNode.getValue(leftSiblingNode.size());
+                        leftSiblingNode.remove(leftSiblingNode.size());
+                        // 转移<K,V>键值对
+                        parent.setKey(key, index);
+                        ((LeafNode<K, V>) currentNode).insert(key, value, 1);
+                    } else if (rightSiblingNode != null && rightSiblingNode.size() > 1) {
+                        // 如果当前结点有右兄弟，且右兄弟结点的关键字数量大于1，则可以向右兄弟结点借一个关键字
+                        // 获取右兄弟结点的第一个<K,V>键值对，并从右兄弟结点中删除
+                        K key = rightSiblingNode.getKey(1);
+                        V value = rightSiblingNode.getValue(1);
+                        rightSiblingNode.remove(1);
+                        // 转移<K,V>键值对
+                        // 转移关键字，为了满足结点之间关键字的大小关系，需要将右兄弟结点原来状态的第二个关键字(新状态的第一个关键字)上移到父结点中
+                        parent.setKey(rightSiblingNode.getKey(1), index + 1);
+                        ((LeafNode<K, V>) currentNode).insert(key, value, 1);
+                    } else {
+                        // 因为左右兄弟结点的关键字数量都为1，这只能将该结点删除，继续调整其父结点
+                        // 只有左兄弟
+                        if (leftSiblingNode != null && rightSiblingNode == null) {
+                            // 找到当前结点的后继结点
+                            LeafNode<K, V> nextNode = ((LeafNode<K, V>) currentNode).getNextNode();
+                            if (nextNode != null) {
+                                // 改变叶子结点的连接
+                                nextNode.setPreNode(leftSiblingNode);
+                                leftSiblingNode.setNextNode(rightSiblingNode);
+                                // 改变父结点的状态
+                                parent.remove(index);
+                                // 改变当前结点的状态，方便GC
+                                ((LeafNode<K, V>) currentNode).setParent(null);
+                                ((LeafNode<K, V>) currentNode).setPreNode(null);
+                                ((LeafNode<K, V>) currentNode).setNextNode(null);
+                                // 调整父结点
+                                adjustNodeIfNecessaryAfterRemove(parent);
+                            } else {
+                                // 改变叶子结点的连接
+                                // TODO:该情况应该只剩一个结点了，将该结点变成根结点，该操作在调整其父结点时进行
+                                leftSiblingNode.setNextNode(null);
+                                // 改变父结点的状态
+                                parent.remove(index);
+                                // 改变当前结点的状态，方便GC
+                                ((LeafNode<K, V>) currentNode).setParent(null);
+                                ((LeafNode<K, V>) currentNode).setPreNode(null);
+                                ((LeafNode<K, V>) currentNode).setNextNode(null);
+                                // 调整父结点
+                                adjustNodeIfNecessaryAfterRemove(parent);
+                            }
+                        } else if (leftSiblingNode == null && rightSiblingNode != null) {
+                            // 只有右兄弟
+                            // 找到当前结点的前驱结点
+                            LeafNode<K, V> preNode = ((LeafNode<K, V>) currentNode).getPreNode();
+                            if (preNode != null) {
+                                // 改变叶子结点的连接
+                                preNode.setNextNode(rightSiblingNode);
+                                rightSiblingNode.setPreNode(preNode);
+                                // 改变父结点的状态，TODO:该情况下index=0，也能达到删除父结点对应关键字的效果
+                                parent.remove(index);
+                                // 改变当前结点的状态，方便GC
+                                ((LeafNode<K, V>) currentNode).setParent(null);
+                                ((LeafNode<K, V>) currentNode).setPreNode(null);
+                                ((LeafNode<K, V>) currentNode).setNextNode(null);
+                                // 调整父结点
+                                adjustNodeIfNecessaryAfterRemove(parent);
+                            } else {
+                                // 改变叶子结点的连接
+                                // TODO:该情况应该只剩一个结点了，将该结点变成根结点，该操作在调整其父结点时进行
+                                rightSiblingNode.setPreNode(null);
+                                // 改变父结点的状态，TODO:该情况下index=0，也能达到删除父结点对应关键字的效果
+                                parent.remove(index);
+                                // 改变当前结点的状态，方便GC
+                                ((LeafNode<K, V>) currentNode).setParent(null);
+                                ((LeafNode<K, V>) currentNode).setPreNode(null);
+                                ((LeafNode<K, V>) currentNode).setNextNode(null);
+                                // 调整父结点
+                                adjustNodeIfNecessaryAfterRemove(parent);
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // 当前结点是分支结点
+            if (currentNode.size() < minKeySize) {
+                // 寻求父结点和兄弟结点的帮助
+                BranchNode<K, V> parent = (BranchNode) currentNode.getParent();
+                // 如果当前结点没有父结点，则说明当前结点是根结点，无需调整，因为根结点上没有关键字数量限制
+                if (parent == null && currentNode.size() > 0) {
+                    // 无需调整
+                    return;
+                } else if (parent == null && currentNode.size() == 0) {
+                    // 根结点没有数据，将第一个孩子置为根结点
+                    Node<K, V> child = ((BranchNode<K, V>) currentNode).childAt(0);
+                    child.setParent(null);
+                    root = child;
+                } else {
+                    // 如果当前结点有父结点，则需要调整
+                    // 获取当前结点在父结点中的索引
+                    int index = 0;
+                    while (index <= parent.size() && parent.childAt(index) != currentNode) {
+                        index++;
+                    }
+                    // 获取左右兄弟
+                    BranchNode<K, V> leftSiblingNode = null, rightSiblingNode = null;
+                    if (index > 0) {
+                        leftSiblingNode = (BranchNode) parent.childAt(index - 1);
+                    }
+                    if (index < parent.size()) {
+                        rightSiblingNode = (BranchNode) parent.childAt(index + 1);
+                    }
+                    // 如果当前结点有左兄弟，且左兄弟结点的关键字数量大于minKeySize，则可以向左兄弟结点借一个关键字
+                    if (leftSiblingNode != null && leftSiblingNode.size() > minKeySize) {
+                        // 获取左兄弟结点的最后一个关键字，并从左兄弟结点中删除
+                        K key = leftSiblingNode.getKey(leftSiblingNode.size());
+                        Node<K, V> child = leftSiblingNode.childAt(leftSiblingNode.size());
+                        leftSiblingNode.remove(leftSiblingNode.size());
+                        // 转移关键字
+                        parent.setKey(key, index);
+                        ((BranchNode<K, V>) currentNode).insertKey(key, 1);
+                        ((BranchNode<K, V>) currentNode).setChild(child, 0);
+                        child.setParent(currentNode);
+                        return;
+                    } else if (rightSiblingNode != null && rightSiblingNode.size() > minKeySize) {
+                        // 如果当前结点有右兄弟，且右兄弟结点的关键字数量大于minKeySize，则可以向右兄弟结点借一个关键字
+                        // 获取右兄弟结点的第一个关键字，并从右兄弟结点中删除
+                        K key = rightSiblingNode.getKey(1);
+                        Node<K, V> child = rightSiblingNode.childAt(0);
+                        // 删除右兄弟结点的第一个关键字，TODO：remove方法会丢失对应关键字右子结点的连接关系，所以这里不能用remove方法
+                        rightSiblingNode.leftShift();
+                        // 转移关键字，为了满足结点之间关键字的大小关系，需要将右兄弟结点原来状态的第二个关键字(新状态的第一个关键字)上移到父结点中
+                        parent.setKey(rightSiblingNode.getKey(1), index + 1);
+                        ((BranchNode<K, V>) currentNode).insertKey(key, currentNode.size() + 1);
+                        ((BranchNode<K, V>) currentNode).setChild(child, currentNode.size());
+                        child.setParent(currentNode);
+                        return;
+                    } else {
+                        // 如果当前结点的左右兄弟结点的关键字数量都为minKeySize，这只能将该结点与其中一个兄弟结点进行合并
+                        if (leftSiblingNode != null) {
+                            // 将当前结点与左兄弟结点进行合并
+                            BranchNode<K, V> mergeNode = new BranchNode<K, V>(t);
+                            // 将左兄弟结点的所有关键字和子结点添加到合并结点中
+                            for (int i = 1; i <= leftSiblingNode.size(); ++i) {
+                                mergeNode.setKey(leftSiblingNode.getKey(i), i);
+                                leftSiblingNode.setKey(null, i);
+                            }
+                            // 将父结点中分割左兄弟结点与当前结点的关键字添加到合并结点中
+                            mergeNode.setKey(parent.getKey(index), leftSiblingNode.size() + 1);
+                            // 将当前结点的所有关键字添加到合并结点中
+                            for (int i = 1; i <= currentNode.size(); ++i) {
+                                mergeNode.setKey(currentNode.getKey(i), leftSiblingNode.size() + 1 + i);
+                                currentNode.setKey(null, i);
+                            }
+                            // 将左兄弟结点的所有子结点添加到合并结点中
+                            for (int i = 0; i <= leftSiblingNode.size(); ++i) {
+                                mergeNode.setChild(leftSiblingNode.childAt(i), i);
+                                leftSiblingNode.setChild(null, i);
+                            }
+                            // 将当前结点的所有子结点添加到合并结点中
+                            for (int i = 0; i <= currentNode.size(); ++i) {
+                                mergeNode.setChild(((BranchNode<K, V>) currentNode).childAt(i), leftSiblingNode.size() + 1 + i);
+                                ((BranchNode<K, V>) currentNode).setChild(null, i);
+                            }
+                            // 更新合并结点的keySize
+                            mergeNode.keySize = leftSiblingNode.size() + currentNode.size() + 1;
+                            // 删除父结点中分割左兄弟结点与当前结点的关键字
+                            parent.remove(index);
+                            // 删除父结点与左兄弟结点的相关连接
+                            leftSiblingNode.setParent(null);
+                            // 删除父结点与当前结点的相关连接
+                            currentNode.setParent(null);
+                            // 添加父结点与合并结点mergeNode的连接
+                            parent.setChild(mergeNode, index - 1);
+                            // 调整父结点，因为父结点的关键字数量减少了1，需要对其进行调整
+                            adjustNodeIfNecessaryAfterRemove(parent);
+                        } else {
+                            // 将当前结点与右兄弟结点进行合并
+                            BranchNode<K, V> mergeNode = new BranchNode<K, V>(t);
+                            // 将当前结点的所有关键字添加到合并结点中
+                            for (int i = 1; i <= currentNode.size(); ++i) {
+                                mergeNode.setKey(currentNode.getKey(i), i);
+                                currentNode.setKey(null, i);
+                            }
+                            // 将父结点中分割右兄弟结点与当前结点的关键字添加到合并结点中
+                            mergeNode.setKey(parent.getKey(index + 1), currentNode.size() + 1);
+                            // 将右兄弟结点的所有关键字和子结点添加到合并结点中
+                            for (int i = 1; i <= rightSiblingNode.size(); ++i) {
+                                mergeNode.setKey(rightSiblingNode.getKey(i), currentNode.size() + 1 + i);
+                                rightSiblingNode.setKey(null, i);
+                            }
+                            // 将当前结点的所有子结点添加到合并结点中
+                            for (int i = 0; i <= currentNode.size(); ++i) {
+                                mergeNode.setChild(((BranchNode<K, V>) currentNode).childAt(i), i);
+                                ((BranchNode<K, V>) currentNode).setChild(null, i);
+                            }
+                            // 将右兄弟结点的所有子结点添加到合并结点中
+                            for (int i = 0; i <= rightSiblingNode.size(); ++i) {
+                                mergeNode.setChild(rightSiblingNode.childAt(i), currentNode.size() + 1 + i);
+                                rightSiblingNode.setChild(null, i);
+                            }
+                            // 更新合并结点的keySize
+                            mergeNode.keySize = currentNode.size() + rightSiblingNode.size() + 1;
+                            // 删除父结点中分割右兄弟结点与当前结点的关键字
+                            parent.remove(index + 1);
+                            // 删除父结点与右兄弟结点的相关连接
+                            rightSiblingNode.setParent(null);
+                            // 删除父结点与当前结点的相关连接
+                            currentNode.setParent(null);
+                            // 添加父结点与合并结点mergeNode的连接
+                            parent.setChild(mergeNode, index);
+                            // 调整父结点，因为父结点的关键字数量减少了1，需要对其进行调整
+                            adjustNodeIfNecessaryAfterRemove(parent);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
      * 如果B+树中存在给定的键，则更新值。
      * 否则插入。
      *
@@ -886,6 +1243,16 @@ public class BPlusTree<K extends Comparable, V> {
             root = new LeafNode<>(t);
         }
         return insert(root, key, value);
+    }
+
+    /**
+     * 删除B+树中给定键关联的项
+     *
+     * @param key
+     * @return
+     */
+    public V remove(K key) {
+        return remove(root, key);
     }
 
 

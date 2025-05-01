@@ -1,7 +1,6 @@
 package com.xhj;
 
 import com.xhj.BTree.BTree;
-import com.xhj.RBTree.RBTree;
 import org.junit.Test;
 
 import java.util.Random;
@@ -178,6 +177,7 @@ public class BTreeTest {
                 }
             }
         }
+        m.visualize();
 
         int p = scanner.nextInt();
         while (p-- > 0) {
