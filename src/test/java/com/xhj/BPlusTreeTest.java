@@ -53,7 +53,7 @@ public class BPlusTreeTest {
 
 
     @Test
-    public void testRandomPut1(){
+    public void testRandomPut1() {
         BPlusTree<Integer, String> tree = new BPlusTree<>();
         // 随机插入
         Random random = new Random();
@@ -75,7 +75,7 @@ public class BPlusTreeTest {
     }
 
     @Test
-    public void testRandomPut2(){
+    public void testRandomPut2() {
         BPlusTree<Integer, String> tree = new BPlusTree<>();
         // 生成一段没有重复的随机数序列，保存在List中
         String jsonStr = "[34, 89, 71, 70, 53, 64, 82, 46, 86, 43, 35, 95, 74, 26, 97, 90, 99, 77, 87, 75, 8, 83, 47, 81, 5, 22, 31, 56, 59, 7, 37, 61, 93, 58, 66]";
@@ -90,7 +90,7 @@ public class BPlusTreeTest {
     }
 
     @Test
-    public void testPutAndRemove(){
+    public void testPutAndRemove() {
         BPlusTree<Integer, String> tree = new BPlusTree<>(3);
         // 随机插入后删除
         Random random = new Random();
@@ -105,22 +105,22 @@ public class BPlusTreeTest {
             int choice = random.nextInt(2);
 
             // 添加
-            if(choice == 0) {
+            if (choice == 0) {
                 int key;
                 do {
                     key = random.nextInt(100);
-                }while (putSt[key]);
+                } while (putSt[key]);
                 tree.put(key, "Value" + key);
                 putSt[key] = true;
                 putCount++;
             } else {// 删除
-                if(putCount == removeCount){
+                if (putCount == removeCount) {
                     continue;
                 }
                 int key;
                 do {
                     key = random.nextInt(100);
-                }while (!putSt[key] || removeSt[key]);
+                } while (!putSt[key] || removeSt[key]);
                 tree.remove(key);
                 removeSt[key] = true;
                 removeCount++;
@@ -162,5 +162,41 @@ public class BPlusTreeTest {
             }
             System.out.println();
         }
+    }
+
+    @Test
+    public void testWithCompareMap() {
+        Map<Integer, Integer> mp = new HashMap<>();
+        BPlusTree<Integer, Integer> mp1 = new BPlusTree<>(6);
+        Map<Integer, Integer> mp_ = new HashMap<>();
+        Random random = new Random();
+        random.setSeed(1000);
+        final int N = 100000 + 10;
+        for (int i = 0; i < N - 100; i++) {
+            // 生成0到N-1的随机数
+            int x = random.nextInt(N);
+            mp.put(x, x);
+            mp1.put(x, x);
+
+            System.out.println(x);
+
+            if (i % 3 == 0) {
+                System.out.println("remove x: " + x);
+                mp.remove(x);
+                mp1.remove(x);
+                mp_.remove(x);
+            }
+
+            // 生成0到N-1的随机数
+            int y = random.nextInt(N);
+
+            Integer my = mp1.search(y);
+            Integer he = mp.get(y);
+            if ((my == null && he != null) || (my != null && !my.equals(he))) {
+                System.out.println("find fail " + my + " : " + y + " : " + he);
+                return;
+            }
+        }
+        System.out.println("test success!");
     }
 }

@@ -137,7 +137,7 @@ public class BTree<K extends Comparable, V> {
             entrySize = 0;
             maxKeySize = 2 * t - 1;
             entrys = new Entry[2 * t + 1];
-            children = new BTreeNode[2 * t + 1 + 1];
+            children = new BTreeNode[2 * t + 1];// children下标从0开始，溢出结点时，children的下标范围为[0, 2t]
             leaf = false;
             parent = null;
         }
